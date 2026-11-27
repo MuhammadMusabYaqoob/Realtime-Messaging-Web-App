@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ACCOUNT STATUS
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+// CONVERSATION TYPE
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+// MEMBER ROLE
+enum MemberRole {
+  ADMIN
+  MEMBER
+}
+
+// MESSAGE TYPE
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  FILE
+}
+
+// 1. USER
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  passwordHash  String
+  accountStatus AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+
+  profile              UserProfile?
+  createdConversations Conversation[]       @relation("ConversationCreator")
+  conversationMembers  ConversationMember[]
+  messages             Message[]
+  messageReads         MessageRead[]
+  messageReactions     MessageReaction[]
+  sessions             Session[]
+}
+
+// 2. USER PROFILE
+model UserProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  displayName    String
+  username       String   @unique
+  profilePicture String?
+  about          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// 3. CONVERSATION
+model Conversation {
+  id           String           @id @default(cuid())
+  type         ConversationType
+  directKey    String?          @unique
+  name         String?
+  groupPicture String?
+  createdById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  createdBy User @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  members  ConversationMember[]
+  messages Message[]
+}
+
+// 4. CONVERSATION MEMBER
+model ConversationMember {
+  id             String     @id @default(cuid())
+  conversationId String
+  userId         String
+  role           MemberRole @default(MEMBER)
+  joinedAt       DateTime   @default(now())
+  leftAt         DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+// 5. MESSAGE
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  senderId       String
+  messageType    MessageType @default(TEXT)
+  content        String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Restrict)
+
+  media     MessageMedia[]
+  reads     MessageRead[]
+  reactions MessageReaction[]
+}
+
+// 6. MESSAGE MEDIA
+model MessageMedia {
+  id        String   @id @default(cuid())
+  messageId String
+  mediaUrl  String
+  mediaType String
+  fileName  String?
+  fileSize  Int?
+  mimeType  String?
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+// 7. MESSAGE READ
+model MessageRead {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+}
+
+// 8. MESSAGE REACTION
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+}
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+
+# Allow example environment file
+!.env.example
+
+# Logs
+*.log
+
+# Temporary files
+public/temp/*
+!public/temp/.gitkeep
+
+.agents
+.claude
+.cursor
+.devin
+/generated/prisma
+.windsurf
