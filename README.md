@@ -1,121 +1,299 @@
-# Real-Time Chat App
+# Real-Time Chat Application
 
-A beginner-friendly full-stack direct messaging app. People can register, sign in, search for another user by name or email, start a conversation, and exchange messages live.
+A full-stack real-time messaging application that allows users to register, log in, search for other users, create direct conversations, and exchange messages instantly.
+
+Built with Vue 3, Node.js, Express, Socket.IO, PostgreSQL, and Prisma.
 
 ## Features
 
-- Registration, login, refreshable sessions, and logout
+- User registration, login, and logout
+- JWT authentication with access and refresh tokens
+- HTTP-only cookies for token storage
+- Database-backed sessions and refresh-token rotation
 - Search users by display name, username, or email
-- Direct conversations and recent chat list
-- Persistent message history in PostgreSQL
-- Live messages, typing indicators, and online presence with Socket.IO
-- Delete an individual message or a direct conversation with confirmation
-- Responsive Vue interface
+- Create and access direct conversations
+- Persistent message history stored in PostgreSQL
+- Real-time messaging using Socket.IO
+- Typing indicators and online presence
+- Delete individual messages
+- Delete direct conversations
+- Responsive Vue.js interface
 
-## Built with
+## Tech Stack
 
-- Vue 3, Vite, and Tailwind CSS
-- Node.js and Express
-- Socket.IO for live events
-- PostgreSQL and Prisma
-- JWT access and refresh tokens in HTTP-only cookies
-- Redis adapter for sharing Socket.IO broadcasts across Vercel instances
+**Frontend**
+- Vue 3
+- JavaScript
+- Vite
+- Tailwind CSS
+- Socket.IO Client
 
-## How messages travel
+**Backend**
+- Node.js
+- Express.js
+- Socket.IO
+- JWT (jsonwebtoken)
+- bcrypt
+- Cookie Parser
 
-The frontend uses HTTP for registration, login, search, and loading chat history. It uses a Socket.IO WebSocket connection for live chat events. The backend checks the user's session and conversation membership, saves each message in PostgreSQL, then broadcasts the saved message to the conversation room. Redis shares broadcasts when Vercel runs more than one backend instance.
+**Database**
+- PostgreSQL
+- Prisma ORM
 
-## Project folders
+**Additional Technologies**
+- Git and GitHub
+- Redis adapter support (optional; requires Redis configuration)
 
-- backend: Express API, Socket.IO server, Prisma schema, and migrations
-- frontend: Vue app and Vite configuration
-- vercel.json: Vercel Services and routing configuration
+## How It Works
 
-## Run on your computer
+### 1. Authentication
 
-Requirements: Node.js 22.12 or newer, npm, PostgreSQL, and (for multi-instance realtime) Redis.
+- Users register with their display name, username, email, and password.
+- Passwords are hashed using bcrypt before being stored.
+- During login, the backend generates access and refresh tokens.
+- Tokens are stored in HTTP-only cookies.
+- Refresh tokens are hashed and stored in PostgreSQL as database-backed sessions.
+- When the access token expires, the frontend requests a new one using the refresh token.
+- Refresh-token rotation updates the stored session token hash.
 
-### Backend
+### 2. User Search and Conversations
 
-~~~powershell
+- Authenticated users can search for other users by display name, username, or email.
+- Users can open direct conversations.
+- Existing direct conversations are reused instead of creating duplicates.
+- Recent conversations and message history are loaded from PostgreSQL.
+
+### 3. Real-Time Messaging
+
+The application uses HTTP requests for authentication, user search, conversation management, and message history.
+
+Socket.IO handles live communication.
+
+The messaging workflow:
+
+1. The frontend establishes an authenticated Socket.IO connection.
+2. The user joins a conversation room after the backend verifies conversation membership.
+3. The sender sends a message through Socket.IO.
+4. The backend validates the conversation membership and message content.
+5. The message is saved in PostgreSQL using Prisma.
+6. The saved message is broadcast to other users in the conversation room.
+
+### 4. Typing Indicators and Online Presence
+
+- Socket.IO events communicate when a user starts or stops typing.
+- Online presence is tracked using Socket.IO connections and user rooms.
+- Users receive presence updates when other users connect or disconnect.
+
+### 5. Message and Conversation Deletion
+
+- Users can delete messages they have sent.
+- Deleted messages are marked with a deletion timestamp.
+- Users can delete a direct conversation for both participants.
+- Socket.IO broadcasts deletion events to update connected clients.
+
+## Project Structure
+
+```text
+complete-app/
+│
+├── frontend/
+│   ├── src/
+│   │   ├── App.vue
+│   │   ├── style.css
+│   │   └── main.js
+│   ├── package.json
+│   └── vite.config.js
+│
+└── backend/
+    ├── src/
+    │   ├── controllers/
+    │   ├── db/
+    │   ├── middlewares/
+    │   ├── routes/
+    │   ├── app.js
+    │   └── server.js
+    │
+    ├── prisma/
+    │   ├── migrations/
+    │   └── schema.prisma
+    │
+    ├── .env.example
+    └── package.json
+```
+
+## Run Locally
+
+### Prerequisites
+
+- Node.js
+- npm
+- PostgreSQL
+
+### 1. Clone the Repository
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd YOUR_PROJECT_FOLDER
+```
+
+### 2. Configure the Backend
+
+```bash
 cd backend
 npm install
-Copy-Item .env.example .env
-~~~
+```
 
-Edit backend/.env with your PostgreSQL connection and private token secrets. REDIS_URL is optional for local development. Keep .env private and do not upload it to GitHub.
+Create a `.env` file using `.env.example` as a reference.
 
-Create the database tables and Prisma client:
+Configure the following environment variables:
 
-~~~powershell
+```env
+PORT=8000
+CORS_ORIGIN=http://localhost:5173
+
+DATABASE_URL=your_postgresql_connection_string
+
+ACCESS_TOKEN_SECRET=your_access_token_secret
+ACCESS_TOKEN_EXPIRY=15m
+
+REFRESH_TOKEN_SECRET=your_refresh_token_secret
+REFRESH_TOKEN_EXPIRY=7d
+```
+
+Keep your environment variables private. Never upload your `.env` file to GitHub.
+
+### 3. Set Up the Database
+
+Make sure PostgreSQL is running and your database exists.
+
+Run the Prisma migrations:
+
+```bash
 npx prisma migrate dev
 npx prisma generate
-~~~
+```
 
-Start the API and Socket.IO server:
+### 4. Start the Backend
 
-~~~powershell
+```bash
 npm run server
-~~~
+```
 
-### Frontend
+The backend uses port `8000` by default.
+
+### 5. Configure and Start the Frontend
 
 Open another terminal:
 
-~~~powershell
+```bash
 cd frontend
 npm install
+```
+
+The frontend defaults to `http://localhost:3000` for the backend.
+
+Since the backend defaults to port `8000`, create a frontend `.env` file:
+
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+Start the frontend:
+
+```bash
 npm run frontend
-~~~
+```
 
-Vite normally prints http://localhost:5173. The frontend uses http://localhost:3000 for the local backend.
+Vite normally runs the frontend at:
 
-## Deploy to Vercel
+```text
+http://localhost:5173
+```
 
-This repository is configured as one Vercel project with two services. The frontend and backend share one public domain, so browser cookies stay same-site.
+Open this address in your browser.
 
-1. Push this repository to GitHub and import it into Vercel.
-2. In the Vercel project, set the Framework Preset to Services. Vercel's Services feature is currently in beta.
-3. Add these environment variables in Project Settings. Set them for Production and Preview as needed:
-   - DATABASE_URL: a hosted PostgreSQL connection string, such as a database provisioned through Vercel Marketplace.
-   - ACCESS_TOKEN_SECRET: a long, random private value.
-   - ACCESS_TOKEN_EXPIRY: for example, 15m.
-   - REFRESH_TOKEN_SECRET: a different long, random private value.
-   - REFRESH_TOKEN_EXPIRY: for example, 7d.
-   - REDIS_URL: a hosted Redis connection string. This is needed so different Vercel instances can broadcast to the same chat rooms.
-   - CORS_ORIGIN: the Vercel app URL. The app uses same-origin routing, so this mainly supports cross-origin development and previews.
-4. Deploy once so Vercel builds the frontend and generates the Prisma client.
-5. Apply the included Prisma migrations to the hosted database from the backend folder with npx prisma migrate deploy. Use the hosted DATABASE_URL locally without sharing it in chat or committing it.
-6. Redeploy, then open the Vercel app URL and create two accounts to try live messaging.
+## API Routes
 
-The Vercel configuration routes /api/... and /socket.io/... requests to the backend and all other paths to the Vue frontend. The frontend uses WebSocket transport in production, as required by Vercel's Socket.IO setup.
+All API routes are prefixed with `/api/v1`.
 
-## Main API routes
+### User Routes
 
-All routes start with /api/v1.
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/users/register` | Register a new user |
+| POST | `/users/login` | Log in |
+| POST | `/users/logout` | Log out |
+| GET | `/users/profile` | Get authenticated user profile |
+| GET | `/users/search?q=` | Search for users |
+| POST | `/users/refresh-token` | Refresh access token |
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| POST | /users/register | Register |
-| POST | /users/login | Log in |
-| POST | /users/logout | Log out |
-| POST | /users/refresh-token | Refresh the session |
-| GET | /users/profile | Get the signed-in profile |
-| GET | /users/search?q=... | Find users |
-| POST | /conversations/direct | Open or create a direct conversation |
-| GET | /conversations | Get recent conversations |
-| GET | /conversations/:conversationId/messages | Load message history |
-| DELETE | /conversations/:conversationId/messages/:messageId | Delete a message you sent |
-| DELETE | /conversations/:conversationId | Delete the conversation for both participants |
+### Conversation Routes
 
-## Troubleshooting
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/conversations/direct` | Open or create a direct conversation |
+| GET | `/conversations` | Get recent conversations |
+| GET | `/conversations/:conversationId/messages` | Get message history |
+| DELETE | `/conversations/:conversationId` | Delete a conversation |
+| DELETE | `/conversations/:conversationId/messages/:messageId` | Delete a message |
 
-- Failed to fetch: check that Vercel has deployed both services and that the /api rewrite points to the backend.
-- Database errors: confirm DATABASE_URL is set and Prisma migrations have been applied.
-- Login or socket authentication errors: confirm token secrets exist in Vercel and try signing in again.
-- Live messages do not reach another instance: check REDIS_URL and the Vercel backend logs.
-- Socket does not connect: confirm /socket.io is routed to the backend and the client is using WebSocket transport.
+## Socket.IO Events
 
-## License
+### Client to Server
 
-This project is for learning and practice. Add a LICENSE file if you plan to distribute it.
+- `conversation:join`
+- `message:send`
+- `typing:start`
+- `typing:stop`
+
+### Server to Client
+
+- `message:new`
+- `message:deleted`
+- `conversation:deleted`
+- `typing:update`
+- `presence:update`
+
+## Database
+
+PostgreSQL is used to persist application data.
+
+Prisma manages database models and migrations.
+
+The main models include:
+
+- User
+- UserProfile
+- Session
+- Conversation
+- ConversationMember
+- Message
+- MessageMedia
+- MessageRead
+- MessageReaction
+
+The current application primarily uses user accounts, sessions, direct conversations, and text messages.
+
+## Redis Adapter (Optional)
+
+The backend contains optional Socket.IO Redis adapter configuration.
+
+Redis can be enabled by providing a valid `REDIS_URL` environment variable. When configured, it allows Socket.IO events to be shared across multiple backend instances.
+
+Redis is not required for the current local single-server setup and is not configured as part of this project's current implementation.
+
+## Current Project Status
+
+- Frontend and backend implemented.
+- PostgreSQL database integration implemented.
+- JWT authentication and session management implemented.
+- Real-time messaging implemented with Socket.IO.
+- Local application setup supported.
+- Redis adapter is optional and not currently configured.
+- Vercel deployment has not been implemented.
+
+## Author
+
+**Muhammad Musab**
+
+GitHub: https://github.com/MuhammadMusabYaqoob
